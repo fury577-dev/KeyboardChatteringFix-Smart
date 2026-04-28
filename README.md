@@ -1,101 +1,55 @@
-# __Keyboard Chattering Fix for Linux__
+# Keyboard Chattering Fix (Smart Debouncer)
 
-[![GitHub](https://img.shields.io/github/license/w2sv/KeyboardChatteringFix-Linux?)](LICENSE)
+A data-driven, low-level keyboard debouncer for Linux, specialized for hardware with high-latency chatter (like the Dell G15 series).
 
-__A tool for filtering mechanical keyboard chattering on Linux__
+## The Problem
+Many software debouncers use a "fixed" threshold (e.g., 50ms). On some worn-out keyboards, the physical "bounce" can last nearly as long as a real human keypress (40ms+). This causes a "Debounce Paradox":
+- If the threshold is low (30ms), chatter gets through.
+- If the threshold is high (50ms), real double-typing (like "tt" in "getting") is blocked.
 
-## The problem
+## The Smart Solution
+This tool uses **targeted pattern filtering**. By analyzing real-world logs from chattering hardware, we identified that hardware glitches on these devices typically occur in the **15ms - 32ms** range, while human double-typing rarely drops below **45ms**.
 
-Switches on mechanical keyboards occasionally start to "chatter",
-meaning when you press a key with a faulty switch it erroneously detects
-two or even more key presses.
-
-## The existing solutions
-
-Apart from buying a new keyboard, there have been ways to deal
-with this problem using software methods. The idea is to filter key presses
-that occur faster than a certain threshold. "Keyboard Chattering Fix v 0.0.1"
-is a tool I had been using on Windows for a long time, and these days you also have
-[Keyboard Chatter Blocker](https://github.com/mcmonkeyprojects/KeyboardChatterBlocker),
-which is a nice open source tool with some additional functionality. It's actually what
-I use myself when I use Windows.
-
-Unfortunately, all existing tools only work on Windows.
-On Linux, the answer everyone seems to give is to use the Bounce Keys feature of X,
-but it's not really useful in this way. For one, it resets the delay even on filtered
-key presses, meaning that if you press the key fast enough,
-*none* of the presses with pass through, ever. And if the key chatters,
-this is bound to happen eventually and interfere with fast repeated key presses.
-
-## This project's solution
-
-This tool attempts to solve any such problems that may arise by having full low-level access
-and control over all keyboard events.
-Using `libevdev`'s Python bindings, it grabs your keyboard's event device and processes its events,
-then outputs the result back to the system using `/dev/uinput`, effectively emulating a keyboard -
-one that doesn't chatter, unlike your real one!
-
-This also means it works across the system, without depending on X.
-
-As for the filtering rule, what seems to work well is the time between the last key up event
-and the current key down event. When the key chatters, that time seems to be very low - around 10 ms.
-By filtering such anomalies, we can hopefully remove chatter without impeding actual fast key presses.
+This script implements a "Surgical Kill Zone":
+1. **Grabs** the raw input device using `libevdev`.
+2. **Filters** any Key Down event that occurs within **32ms** of the previous Key Up of the same key.
+3. **Emulates** a clean virtual keyboard via `uinput`.
 
 ## Installation
 
-Download the repository as a zip and extract the file. The dependencies are listed in the requirements.txt. And you can install it with the command below. 
-
-```shell
-sudo pip3 install -r requirements.txt
+### 1. Dependencies
+You need `libevdev` and `python-libevdev`.
+```bash
+sudo pacman -S python-libevdev # Arch
+# or
+sudo apt install python3-libevdev # Ubuntu/Debian
 ```
+
+### 2. Setup
+Clone the repo and configure your device path in `smart_chatter_fix.py`.
+The default path is set to the standard internal keyboard path:
+`/dev/input/by-path/platform-i8042-serio-0-event-kbd`
 
 ## Usage
-
-`cd` inside the location of the KeyboardChatteringFix-Linux-master extracted folder and enter the command below to run.
-
-```shell
-sudo python3 -m src
+Run the script with sudo (required for `uinput` and device grabbing):
+```bash
+sudo python3 smart_chatter_fix.py
 ```
 
-### Customization Options
+### Automation (Systemd)
+A service file is included to run this as a background daemon.
+1. Update paths in `chattering_fix.sh` and `chattering_fix.service`.
+2. Install the service:
+```bash
+sudo cp chattering_fix.service /etc/systemd/system/
+sudo systemctl enable --now chattering_fix.service
+```
 
-- -k KEYBOARD, --keyboard KEYBOARD
-  - Name of your chattering keyboard device as listed in /dev/input/by-id. If left unset, will be attempted to be retrieved
-  automatically. The device is captured `by-id`, and therefore in a persistent way.
+## Diagnostics
+Included is `chatter_probe.py`, a tool to measure your own keyboard's chatter signature. Run it to find your ideal threshold:
+```bash
+sudo python3 chatter_probe.py
+```
 
-- -t THRESHOLD, --threshold THRESHOLD
-  - Filter time threshold in milliseconds. Default=30ms. Note: This does not denote the time between key presses, but
-    between a key being
-    released and pressed again, so the number should probably be lower than you might think. For reference, if you
-    press the key really fast this delay is around 50 ms.
-
-- -v {0,1,2}, --verbosity {0,1,2}
-
-## Automation
-
-Starting the script manually every time doesn't sound like the greatest idea, so
-you should probably consider something that does it for you. Modify the `chattering_fix.sh` to `cd` into the absolute path of the downloaded folder and input the keyboard id and the desired threshold. For example:
-```shell
-cd /home/foouser/Downloads/KeyboardChatteringFix-Linux-master/ && sudo python3 -m src -k usb-SINO_WEALTH_USB_KEYBOARD-event-kbd -t 50
-```
-Also, make sure to change the file permission of `chattering_fix.sh` so that it is executable.
-```shell
-chmod +x chattering_fix.sh
-```
-The `chattering_fix.service` file should also be edited. The `ExecStart` should be the absolute path of the `chattering_fix.sh`. For example:
-```shell
-ExecStart=/home/foouser/Downloads/KeyboardChatteringFix-Linux-master/chattering_fix.sh
-```
-Then, copy the `chattering_fix.service` to `/etc/systemd/system/` and enable it with the command below.
-```shell
-systemctl enable --now chattering_fix
-```
-You can check if the systemd unit file is properly working using 
-```shell
-systemctl status chattering_fix.service
-```
-You can also use 
-```shell
-journalctl -xeu chattering_fix.service
-```
-just to make sure that there are no errors.
+## Credits
+Based on the original architecture by [w2sv](https://github.com/w2sv/KeyboardChatteringFix-Linux), with logic tuned for high-latency hardware chatter.

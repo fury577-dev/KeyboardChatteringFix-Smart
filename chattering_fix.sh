@@ -1,3 +1,3 @@
 #!/bin/bash
-# Change the line below to the absolute path of the folder
-cd <absolute/path/to/folder> && sudo python3 -m src -k <KEYBOARD id> -t <OPTIONAL, 30 is the default threshold>
+cd /home/fury577/Applications/KeyboardChatteringFix-Linux/
+sudo /home/fury577/Applications/KeyboardChatteringFix-Linux/venv/bin/python3 smart_chatter_fix.py

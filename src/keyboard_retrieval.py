@@ -32,5 +32,7 @@ def retrieve_keyboard_name() -> str:
     return keyboard_devices[selected_idx - 1]
 
 def abs_keyboard_path(device: str) -> str:
+    if os.path.isabs(device):
+        return device
     return os.path.join(INPUT_DEVICES_PATH, device)
 

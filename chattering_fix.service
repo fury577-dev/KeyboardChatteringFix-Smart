@@ -1,12 +1,11 @@
 [Unit]
-Description=Keyboard Chattering Fix service
+Description=Keyboard Chattering Fix
 
 [Service]
-# Change ExecStart to the absolute path of the file, executing chattering_fix.sh
-ExecStart=<absolute/path/to/file/chattering_fix.sh>
-
-Restart=always
-RestartSec=5
+Type=simple
+# Update the following path to the absolute path of your chattering_fix.sh
+ExecStart=/home/fury577/Applications/KeyboardChatteringFix-Linux/chattering_fix.sh
+Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
